@@ -14,7 +14,7 @@ function encode(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return "a1_" + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return "a1_" + btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
 }
 function decode(value) {
   if (!value?.startsWith("a1_")) return value;
@@ -102,20 +102,30 @@ async function start() {
       install(scramjetFrame) {
         super.install(scramjetFrame);
         this.tap(scramjetFrame.hooks.init.pre, context => {
-          if (!context.isTopLevel) return;
+          if (!context.isTopLevel || !userScript.trim()) return;
+
           let host = "";
-          try { host = new URL(context.client?.url?.href || context.window.location.href).hostname; } catch {}
-          if (host !== "play.blooket.com" && !host.endsWith(".blooket.com")) return;
-          if (!userScript.trim()) return;
           try {
-            const script = context.window.document.createElement("script");
-            script.setAttribute("data-autumn-user-script", "true");
-            script.textContent = userScript;
-            (context.window.document.head || context.window.document.documentElement).appendChild(script);
-            script.remove();
-            console.info("[Blooket] Custom script executed.");
+            host = new URL(context.client?.url?.href || context.window.location.href).hostname;
+          } catch {}
+          if (host !== "play.blooket.com" && !host.endsWith(".blooket.com")) return;
+
+          // Indirect eval through the proxied window executes against that document's
+          // global object, rather than inside Autumn's parent page or this plugin.
+          // This is the closest page-context equivalent to entering code in DevTools.
+          try {
+            const pageWindow = context.window;
+            const pageEval = pageWindow.eval;
+            if (typeof pageEval !== "function") {
+              throw new Error("The proxied page does not expose its global eval function.");
+            }
+            pageEval.call(
+              pageWindow,
+              userScript + "\n//# sourceURL=autumn-custom-script.js"
+            );
+            console.info("[Blooket] Custom script evaluated in proxied page context.");
           } catch (error) {
-            console.error("[Blooket] Custom script failed:", error);
+            console.error("[Blooket] Custom script could not run in the proxied page context:", error);
           }
         });
       }
