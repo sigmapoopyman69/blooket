@@ -1,6 +1,5 @@
 const BASE = "/blooket/";
 const BACKEND = "https://autumn.wisp.uno";
-const WISP_URL = "wss://autumn.wisp.uno/wisp/";
 const TARGET = "https://www.blooket.com/";
 
 const statusEl = document.getElementById("status");
@@ -24,8 +23,8 @@ function decode(value) {
   return new TextDecoder().decode(Uint8Array.from(binary, c => c.charCodeAt(0)));
 }
 
-async function getTicket() {
-  const response = await fetch(BACKEND + "/ticket", {
+async function getTicket(ticketUrl) {
+  const response = await fetch(ticketUrl, {
     method: "POST", cache: "no-store", credentials: "omit"
   });
   const data = await response.json();
@@ -60,14 +59,26 @@ async function start() {
     });
     const serviceworker = await waitForControl(registration);
 
-    await import(BASE + "scram/scramjet.js");
-    await import(BASE + "controller/controller.api.js");
-    await import(BASE + "utils/scramjet-utils.js");
+    const configResponse = await fetch(BACKEND + "/blooket/config", { cache: "no-store" });
+    if (!configResponse.ok) throw new Error("Autumn Blooket configuration endpoint returned HTTP " + configResponse.status);
+    const config = await configResponse.json();
+    if (!config.ticketUrl || !config.wispUrl) throw new Error("Autumn returned an incomplete Blooket configuration.");
+
+    const loadScript = src => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Could not load " + src));
+      document.head.appendChild(script);
+    });
+    await loadScript(BASE + "scram/scramjet.js");
+    await loadScript(BASE + "controller/controller.api.js");
+    await loadScript(BASE + "utils/scramjet-utils.js");
 
     const { default: LibcurlClient } = await import(BASE + "libcurl/index.mjs");
     status("Authenticating with Autumn…");
-    const authTicket = await getTicket();
-    const wisp = new URL(WISP_URL);
+    const authTicket = await getTicket(config.ticketUrl);
+    const wisp = new URL(config.wispUrl);
     wisp.searchParams.set("ticket", authTicket);
     const transport = new LibcurlClient({ wisp: wisp.toString() + "&/" });
 
