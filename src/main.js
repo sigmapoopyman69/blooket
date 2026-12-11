@@ -105,7 +105,7 @@ async function start() {
           if (!context.isTopLevel) return;
           let host = "";
           try { host = new URL(context.client?.url?.href || context.window.location.href).hostname; } catch {}
-          if (host !== "blooket.com" && !host.endsWith(".blooket.com")) return;
+          if (host !== "play.blooket.com" && !host.endsWith(".blooket.com")) return;
           if (!userScript.trim()) return;
           try {
             const script = context.window.document.createElement("script");
