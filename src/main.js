@@ -1,6 +1,6 @@
 const BASE = "/blooket/";
 const BACKEND = "https://autumn.wisp.uno";
-const TARGET = "https://www.blooket.com/";
+const TARGET = "https://play.blooket.com/play";
 
 const statusEl = document.getElementById("status");
 const iframe = document.getElementById("game");
