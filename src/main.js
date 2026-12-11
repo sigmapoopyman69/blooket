@@ -33,21 +33,28 @@ async function getTicket(ticketUrl) {
 }
 
 async function waitForControl(registration) {
-  if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
+  const expected = new URL(BASE + "sw.js", location.href).href;
+  if (navigator.serviceWorker.controller?.scriptURL === expected) return navigator.serviceWorker.controller;
   await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Autumn proxy service worker did not start.")), 15000);
+    const timeout = setTimeout(() => {
+      navigator.serviceWorker.removeEventListener("controllerchange", check);
+      reject(new Error("Autumn proxy service worker did not take control."));
+    }, 15000);
     const check = () => {
-      if (navigator.serviceWorker.controller || registration.active?.state === "activated") {
+      const active = registration.active;
+      if (navigator.serviceWorker.controller?.scriptURL === expected) {
         clearTimeout(timeout);
         navigator.serviceWorker.removeEventListener("controllerchange", check);
         resolve();
+      } else if (active?.state === "activated") {
+        try { active.postMessage({ type: "autumn-claim-clients" }); } catch {}
       }
     };
     navigator.serviceWorker.addEventListener("controllerchange", check);
     registration.addEventListener("updatefound", check);
     check();
   });
-  return navigator.serviceWorker.controller || registration.active;
+  return navigator.serviceWorker.controller;
 }
 
 async function start() {
